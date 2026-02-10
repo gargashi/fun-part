@@ -1,0 +1,180 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yes / No (Runaway)</title>
+    <style>
+      :root { --pad: 16px; }
+      body{
+        margin:0;
+        font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+        background:#f6f7fb;
+        display:grid;
+        place-items:center;
+        min-height:100vh;
+      }
+      .card{
+        width:min(900px, calc(100vw - 32px));
+        height:420px;
+        background:#fff;
+        border:1px solid #e6e8ef;
+        border-radius:18px;
+        box-shadow:0 10px 30px rgba(0,0,0,.06);
+        position:relative;
+        overflow:hidden;
+        padding:24px;
+      }
+      h2{margin:0;font-size:22px;color:#0f172a;}
+      p{margin:6px 0 0;color:#64748b;font-size:14px;}
+
+      .yes{
+        margin-top:14px;
+        border:0;
+        background:#059669;
+        color:#fff;
+        font-weight:700;
+        padding:10px 16px;
+        border-radius:12px;
+        cursor:pointer;
+      }
+      .yes:hover{background:#047857;}
+
+      .no{
+        position:absolute;
+        left:0; top:0;
+        padding:10px 16px;
+        border-radius:12px;
+        border:1px solid #d6d9e5;
+        background:#f1f3f9;
+        color:#111827;
+        font-weight:700;
+
+        pointer-events:none;  /* not clickable */
+        transition: transform 90ms linear;
+        will-change: transform;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="card" id="arena">
+      <div>
+        <h2>Do you agree?</h2>
+        <p>Choose wisely 🙂</p>
+        <button class="yes" id="yesBtn">YES</button>
+      </div>
+
+      <button class="no" id="noBtn" aria-hidden="true" tabindex="-1">NO</button>
+    </div>
+
+    <script>
+      const arena = document.getElementById("arena");
+      const noBtn = document.getElementById("noBtn");
+      const yesBtn = document.getElementById("yesBtn");
+
+      const pad = 16;
+      const escapeRadius = 120;
+      const step = 140;
+
+      let pos = { x: 0, y: 0 };
+
+      function clamp(v, min, max) {
+        return Math.min(Math.max(v, min), max);
+      }
+
+      function sizes() {
+        const a = arena.getBoundingClientRect();
+        const n = noBtn.getBoundingClientRect();
+        return { aw: a.width, ah: a.height, bw: n.width, bh: n.height };
+      }
+
+      function randomPos() {
+        const s = sizes();
+        const maxX = Math.max(pad, s.aw - s.bw - pad);
+        const maxY = Math.max(pad, s.ah - s.bh - pad);
+        return {
+          x: Math.random() * (maxX - pad) + pad,
+          y: Math.random() * (maxY - pad) + pad,
+        };
+      }
+
+      function setNo(x, y) {
+        pos.x = x; pos.y = y;
+        noBtn.style.transform = `translate(${x}px, ${y}px)`;
+      }
+
+      // initial placement
+      requestAnimationFrame(() => {
+        const p = randomPos();
+        setNo(p.x, p.y);
+
+        // subtle "alive" movement for ~1s (then back to normal behavior)
+        let t = 0;
+        const roam = setInterval(() => {
+          t++;
+          const s = sizes();
+          const maxX = Math.max(pad, s.aw - s.bw - pad);
+          const maxY = Math.max(pad, s.ah - s.bh - pad);
+
+          // small wiggle (not teleport)
+          const nx = clamp(pos.x + (Math.random() - 0.5) * 18, pad, maxX);
+          const ny = clamp(pos.y + (Math.random() - 0.5) * 18, pad, maxY);
+          setNo(nx, ny);
+
+          if (t >= 8) clearInterval(roam); // ~8 * 120ms = ~1s
+        }, 120);
+      });
+
+      window.addEventListener("resize", () => {
+        const s = sizes();
+        const maxX = Math.max(pad, s.aw - s.bw - pad);
+        const maxY = Math.max(pad, s.ah - s.bh - pad);
+        setNo(clamp(pos.x, pad, maxX), clamp(pos.y, pad, maxY));
+      });
+
+      // original behavior: runs away when mouse approaches
+      arena.addEventListener("mousemove", (e) => {
+        const a = arena.getBoundingClientRect();
+        const s = sizes();
+
+        const mx = e.clientX - a.left;
+        const my = e.clientY - a.top;
+
+        const nx = pos.x + s.bw / 2;
+        const ny = pos.y + s.bh / 2;
+
+        const dx = nx - mx;
+        const dy = ny - my;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > escapeRadius) return;
+
+        const len = Math.max(dist, 1);
+        const ux = dx / len;
+        const uy = dy / len;
+
+        let nextX = pos.x + ux * step + (Math.random() - 0.5) * 40;
+        let nextY = pos.y + uy * step + (Math.random() - 0.5) * 40;
+
+        const maxX = Math.max(pad, s.aw - s.bw - pad);
+        const maxY = Math.max(pad, s.ah - s.bh - pad);
+
+        // if cornered, teleport
+        if (dist < 35) {
+          const p = randomPos();
+          nextX = p.x;
+          nextY = p.y;
+        } else {
+          nextX = clamp(nextX, pad, maxX);
+          nextY = clamp(nextY, pad, maxY);
+        }
+
+        setNo(nextX, nextY);
+      });
+
+      yesBtn.addEventListener("click", () => alert("Yay! ✅"));
+    </script>
+  </body>
+</html>
